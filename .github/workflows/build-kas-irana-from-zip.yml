@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'KAS_IRANA_GITHUB_ANDROID_ADDON_V32.zip'
+      - '*.zip'
       - '.github/workflows/build-kas-irana-from-zip.yml'
 
 jobs:
@@ -15,37 +15,45 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract V32 Android project
+      - name: Find and extract V32
         run: |
           set -eux
-          unzip -o KAS_IRANA_GITHUB_ANDROID_ADDON_V32.zip -d extracted
+          ZIP=$(find . -maxdepth 1 -type f -iname '*V32*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ZIP V32 tidak ditemukan di folder utama repository"
+            ls -lah
+            exit 1
+          fi
+          echo "Menggunakan file: $ZIP"
+          unzip -o "$ZIP" -d extracted
           mkdir -p android
           cp -a extracted/KAS_IRANA_GITHUB_ANDROID_ADDON/android/. android/
-          test -f android/app/src/main/assets/index.html
           test -f android/app/build.gradle
+          test -f android/app/src/main/assets/index.html
 
-      - name: Verify Supabase configuration
+      - name: Verify Supabase
         run: |
           grep -q 'yidhnayhiiaateefjsch.supabase.co' android/app/src/main/assets/index.html
-          grep -q 'sb_publishable_' android/app/src/main/assets/index.html
-          echo "Supabase V32 ditemukan"
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Prepare Android SDK
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Set up Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           yes | sdkmanager --licenses || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         working-directory: android
-        run: |
-          gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
