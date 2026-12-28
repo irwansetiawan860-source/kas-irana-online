@@ -7,10 +7,12 @@ on:
       - 'KAS_IRANA_GITHUB_ANDROID_ADDON.zip'
       - '.github/workflows/build-kas-irana-from-zip.yml'
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,6 +27,7 @@ jobs:
           mkdir -p android
           cp -a extracted/KAS_IRANA_GITHUB_ANDROID_ADDON/android/. android/
           test -f android/settings.gradle
+          test -f android/build.gradle
           test -f android/app/build.gradle
 
       - name: Set up Java 17
@@ -33,8 +36,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install required Android SDK packages using runner SDK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME}"
+          test -d "${ANDROID_HOME}"
+          SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
+          if [ -z "${SDKMANAGER}" ]; then
+            echo 'sdkmanager was not found in the preinstalled runner Android SDK.'
+            find "${ANDROID_HOME}" -maxdepth 4 -type f -name sdkmanager -print || true
+            exit 1
+          fi
+          yes | "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" --licenses >/dev/null || true
+          "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
@@ -43,7 +58,11 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        shell: bash
+        run: |
+          set -euxo pipefail
+          gradle --no-daemon assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
