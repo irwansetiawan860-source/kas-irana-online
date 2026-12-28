@@ -16,31 +16,38 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Extract Android project
+        shell: bash
         run: |
+          set -euxo pipefail
+          test -f KAS_IRANA_GITHUB_ANDROID_ADDON.zip
           unzip -o KAS_IRANA_GITHUB_ANDROID_ADDON.zip -d extracted
+          test -d extracted/KAS_IRANA_GITHUB_ANDROID_ADDON/android
           mkdir -p android
-          cp -a extracted/android/. android/
+          cp -a extracted/KAS_IRANA_GITHUB_ANDROID_ADDON/android/. android/
+          test -f android/settings.gradle
+          test -f android/app/build.gradle
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Locate Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls "$ANDROID_HOME"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Build APK
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
         working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: KAS-IRANA-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
