@@ -18,7 +18,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$(find . -maxdepth 1 -type f -iname '*V32*.zip' -print -quit)"
+          ZIP="./KAS_IRANA_ANDROID_V32_PAKET_BARU.zip" -iname '*V32*.zip' -print -quit)"
           if [ -z "$ZIP" ]; then
             echo "ZIP V32 tidak ditemukan di root repository."
             ls -lah
